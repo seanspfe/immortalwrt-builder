@@ -80,8 +80,7 @@ for symbol in \
 	PACKAGE_kmod-tun \
 	PACKAGE_kmod-wireguard \
 	PACKAGE_kmod-crypto-lib-chacha20poly1305 \
-	PACKAGE_kmod-crypto-lib-curve25519 \
-	PACKAGE_kmod-crypto-lib-blake2s
+	PACKAGE_kmod-crypto-lib-curve25519
 do
 	require_y "$symbol"
 done
