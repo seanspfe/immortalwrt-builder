@@ -73,12 +73,15 @@ do
 done
 
 echo "== TUN and WireGuard for Tailscale"
+# TUN and WireGuard are kernel modules here, not Config-kernel.in symbols:
+# OpenWrt ships them as kmod packages, so CONFIG_KERNEL_TUN does not exist and
+# defconfig drops it silently.
 for symbol in \
-	KERNEL_TUN \
-	KERNEL_WIREGUARD \
-	KERNEL_CRYPTO_CHACHA20POLY1305 \
-	KERNEL_CRYPTO_CURVE25519 \
-	KERNEL_CRYPTO_BLAKE2S
+	PACKAGE_kmod-tun \
+	PACKAGE_kmod-wireguard \
+	PACKAGE_kmod-crypto-lib-chacha20poly1305 \
+	PACKAGE_kmod-crypto-lib-curve25519 \
+	PACKAGE_kmod-crypto-lib-blake2s
 do
 	require_y "$symbol"
 done

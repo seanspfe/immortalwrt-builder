@@ -40,7 +40,7 @@ luci-i18n-vantage-theme-zh-cn vmlinux-btf-builtin libstdcpp kmod-veth
 kmod-sched-core kmod-sched-bpf kmod-nft-core kmod-nft-queue kmod-nfnetlink-queue
 kmod-nf-conntrack v2ray-geoip v2ray-geosite nftables-json firewall4
 zsh git git-http oh-my-zsh curl ca-bundle tailscale
-luci-app-tailscale-community kmod-tun"
+luci-app-tailscale-community"
 
 echo "== required packages in the image"
 for package in $required; do
@@ -80,6 +80,15 @@ if [ "$target" = "x86_64" ]; then
 	done
 fi
 
+echo "== TUN and WireGuard modules in the image"
+for package in kmod-tun kmod-wireguard; do
+	if printf '%s\n' "$packages" | grep -qx "$package"; then
+		pass "$package"
+	else
+		fail "$package is missing from the image"
+	fi
+done
+
 echo "== excluded packages"
 for package in bridger ua3f golang; do
 	if printf '%s\n' "$packages" | grep -qx "$package"; then
@@ -95,8 +104,7 @@ if [ -z "$kernel_config" ]; then
 	kernel_config=$(find "$openwrt_dir/build_dir" -maxdepth 6 -path '*/linux-6.12.*/.config' ! -path '*/toolchain-*' 2>/dev/null | head -n1)
 fi
 if [ -n "$kernel_config" ]; then
-	for symbol in CONFIG_DEBUG_INFO_BTF=y CONFIG_DEBUG_INFO_BTF_MODULES=y \
-		CONFIG_TUN=y CONFIG_WIREGUARD=y; do
+	for symbol in CONFIG_DEBUG_INFO_BTF=y CONFIG_DEBUG_INFO_BTF_MODULES=y; do
 		if grep -qx "$symbol" "$kernel_config"; then
 			pass "${symbol%%=*} in the kernel build config"
 		else

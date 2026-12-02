@@ -35,20 +35,31 @@ has no room for the diagnostic set.
 Both targets now build the kernel with:
 
 ```text
-CONFIG_KERNEL_TUN=y
-CONFIG_KERNEL_WIREGUARD=y
-CONFIG_KERNEL_CRYPTO_CHACHA20POLY1305=y
-CONFIG_KERNEL_CRYPTO_CURVE25519=y
-CONFIG_KERNEL_CRYPTO_BLAKE2S=y
+# Kernel modules, shipped as kmod packages
+CONFIG_PACKAGE_kmod-tun=y
+CONFIG_PACKAGE_kmod-wireguard=y
+CONFIG_PACKAGE_kmod-crypto-lib-chacha20poly1305=y
+CONFIG_PACKAGE_kmod-crypto-lib-curve25519=y
+CONFIG_PACKAGE_kmod-crypto-lib-blake2s=y
+
+# Config-kernel.in symbols
 CONFIG_KERNEL_NAMESPACES=y
 CONFIG_KERNEL_NET_NS=y
 CONFIG_KERNEL_CGROUPS=y
 ```
 
 TUN is what Tailscale opens; without it the daemon refuses to start. The
-WireGuard options let tailscaled use the in-kernel implementation instead of
-carrying packets through wireguard-go. The namespace options make
-`unshare -n` work, which is how a test client is simulated on the gateway.
+WireGuard module lets tailscaled use the in-kernel implementation instead of
+carrying packets through wireguard-go.
+
+Note the two different prefixes: TUN and WireGuard are **not** Config-kernel.in
+symbols, so `CONFIG_KERNEL_TUN` does not exist and `make defconfig` drops it
+without an error. They are ordinary kmod packages (`KernelPackage/wireguard`
+lives in `package/kernel/linux/modules/netsupport.mk`). Namespaces and cgroups
+*are* Config-kernel.in symbols, so they keep the `KERNEL_` prefix.
+
+The namespace options make `unshare -n` work, which is how a test client is
+simulated on the gateway.
 
 ### Custom packages
 
