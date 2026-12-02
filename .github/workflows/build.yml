@@ -292,7 +292,9 @@ jobs:
         id: notes
         run: |
           set -euo pipefail
-          tag="v25.12.2-ftrace-$(date -u +%Y%m%d)"
+          # Include the run number: a date alone collides when the same day is
+          # built twice, and gh release create then fails on the existing tag.
+          tag="v25.12.2-ftrace-$(date -u +%Y%m%d)-r${{ github.run_number }}"
           {
             echo "ImmortalWrt v25.12.2 with **honk $HONK_TAG** and a kernel built with ftrace."
             echo
@@ -345,6 +347,6 @@ jobs:
           tag="${{ steps.notes.outputs.tag }}"
           gh release create "$tag" \
             --repo "${{ github.repository }}" \
-            --title "ImmortalWrt v25.12.2 + honk $HONK_TAG + ftrace (${{ steps.collect.outputs.stamp }})" \
+            --title "ImmortalWrt v25.12.2 + honk $HONK_TAG + ftrace (${{ steps.collect.outputs.stamp }} #${{ github.run_number }})" \
             --notes-file notes.md \
             release/*
