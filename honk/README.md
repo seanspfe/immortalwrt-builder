@@ -15,11 +15,28 @@ vi /etc/honk/config.dae    # 替换 3 个占位符
 
 ## 需要替换的占位符
 
-| 占位符 | 说明 | 示例 |
-|---|---|---|
-| `<PANEL_HOST>` | 订阅面板域名 | `panel.example.com` |
-| `<BASE_DOMAIN>` | 面板所在主域（用于直连规则） | `example.com` |
-| `<SUBSCRIPTION_TOKEN>` | 订阅 token | 面板后台提供 |
+配置里只有一处需要改：
+
+```dae
+subscription {
+    remna: '$YOUR_SUB_LINK' {
+```
+
+把 `$YOUR_SUB_LINK` 换成你的完整订阅 URL，例如：
+
+```dae
+    remna: 'https://your-panel.example.com/api/sub/your-token' {
+```
+
+**另外建议**：在 `routing` 段把订阅面板的域名加直连，否则节点全挂时
+honk 会走代理去拉订阅，拉不到就没法恢复。配置里留了注释掉的模板：
+
+```dae
+    # domain(suffix: your-panel.example.com) -> direct
+    # domain(suffix: example.com) -> direct
+```
+
+把域名换成你自己的即可（第一条是订阅面板，第二条是它的主域）。
 
 ## 这份配置解决了什么
 
