@@ -72,6 +72,20 @@ do
 	require_y "$symbol"
 done
 
+echo "== ftrace for honk's UDP receive trace (fentry/fexit)"
+# honk attaches to __skb_recv_udp with BPF_PROG_TYPE_TRACING, which needs
+# ftrace. Without these the build still succeeds but UDP proxying is silently
+# dead on the running router, so they are checked here.
+for symbol in \
+	KERNEL_FTRACE \
+	KERNEL_FUNCTION_TRACER \
+	KERNEL_DYNAMIC_FTRACE \
+	KERNEL_FUNCTION_GRAPH_TRACER \
+	KERNEL_KALLSYMS
+do
+	require_y "$symbol"
+done
+
 echo "== kernel BTF for eBPF CO-RE"
 require_y KERNEL_DEBUG_INFO_BTF
 require_y KERNEL_DEBUG_INFO_BTF_MODULES
