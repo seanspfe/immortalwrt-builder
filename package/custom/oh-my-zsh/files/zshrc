@@ -1,0 +1,21 @@
+# oh-my-zsh (trimmed): framework core, git plugin, gallifrey theme.
+export ZSH="$HOME/.oh-my-zsh"
+
+ZSH_THEME="gallifrey"
+
+plugins=(git)
+
+source $ZSH/oh-my-zsh.sh
+
+alias ll='ls -lah'
+alias la='ls -A'
+alias l='ls -CF'
+alias ..='cd ..'
+alias ...='cd ../..'
+
+# honk
+alias hs='honk-core status'
+alias hlog='logread | grep honk | tail -20'
+
+# btop: force UTF symbols when the terminal locale is not detected
+alias btop='/usr/bin/btop --force-utf'

@@ -72,6 +72,39 @@ do
 	require_y "$symbol"
 done
 
+echo "== TUN and WireGuard for Tailscale"
+for symbol in \
+	KERNEL_TUN \
+	KERNEL_WIREGUARD \
+	KERNEL_CRYPTO_CHACHA20POLY1305 \
+	KERNEL_CRYPTO_CURVE25519 \
+	KERNEL_CRYPTO_BLAKE2S
+do
+	require_y "$symbol"
+done
+
+echo "== namespaces and cgroups"
+for symbol in \
+	KERNEL_NAMESPACES \
+	KERNEL_NET_NS \
+	KERNEL_CGROUPS
+do
+	require_y "$symbol"
+done
+
+echo "== Tailscale and its LuCI page"
+for symbol in \
+	PACKAGE_tailscale \
+	PACKAGE_luci-app-tailscale-community
+do
+	require_y "$symbol"
+done
+
+echo "== shell"
+for symbol in PACKAGE_zsh PACKAGE_git PACKAGE_git-http PACKAGE_oh-my-zsh; do
+	require_y "$symbol"
+done
+
 echo "== ftrace for honk's UDP receive trace (fentry/fexit)"
 # honk attaches to __skb_recv_udp with BPF_PROG_TYPE_TRACING, which needs
 # ftrace. Without these the build still succeeds but UDP proxying is silently
@@ -112,6 +145,18 @@ x86_64)
 	require_y TARGET_ROOTFS_SQUASHFS
 	require_y GRUB_EFI_IMAGES
 	require_y TARGET_IMAGES_GZIP
+
+	# Tools that are only built for x86_64
+	echo "== x86_64 tool set"
+	for symbol in \
+		PACKAGE_htop PACKAGE_btop PACKAGE_tcpdump PACKAGE_socat \
+		PACKAGE_lsof PACKAGE_iperf3 PACKAGE_bind-dig PACKAGE_bind-host \
+		PACKAGE_vim PACKAGE_tmux PACKAGE_jq PACKAGE_less PACKAGE_bash \
+		PACKAGE_curl PACKAGE_openssl-util \
+		PACKAGE_nexttrace PACKAGE_speedtest
+	do
+		require_y "$symbol"
+	done
 
 	echo "== wired NIC drivers"
 	for symbol in \

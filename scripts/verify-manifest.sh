@@ -38,7 +38,9 @@ packages=$(cat "${manifests[@]}" | cut -d' ' -f1 | sort -u)
 required="honk luci-app-honk luci-lib-daeuniverse luci-theme-vantage
 luci-i18n-vantage-theme-zh-cn vmlinux-btf-builtin libstdcpp kmod-veth
 kmod-sched-core kmod-sched-bpf kmod-nft-core kmod-nft-queue kmod-nfnetlink-queue
-kmod-nf-conntrack v2ray-geoip v2ray-geosite nftables-json firewall4"
+kmod-nf-conntrack v2ray-geoip v2ray-geosite nftables-json firewall4
+zsh git git-http oh-my-zsh curl ca-bundle tailscale
+luci-app-tailscale-community kmod-tun"
 
 echo "== required packages in the image"
 for package in $required; do
@@ -54,6 +56,17 @@ for package in $required; do
 done
 
 if [ "$target" = "x86_64" ]; then
+	echo "== x86/64 tool set in the image"
+	for package in htop btop tcpdump socat lsof iperf3 bind-dig bind-host \
+		vim tmux jq less bash openssl-util nexttrace speedtest
+	do
+		if printf '%s\n' "$packages" | grep -qx "$package"; then
+			pass "$package"
+		else
+			fail "$package is missing from the image"
+		fi
+	done
+
 	echo "== x86/64 NIC drivers in the image"
 	for package in kmod-e100 kmod-e1000 kmod-e1000e kmod-igb kmod-igbvf \
 		kmod-igc kmod-r8169 kmod-vmxnet3 kmod-tg3 kmod-forcedeth \
@@ -82,7 +95,8 @@ if [ -z "$kernel_config" ]; then
 	kernel_config=$(find "$openwrt_dir/build_dir" -maxdepth 6 -path '*/linux-6.12.*/.config' ! -path '*/toolchain-*' 2>/dev/null | head -n1)
 fi
 if [ -n "$kernel_config" ]; then
-	for symbol in CONFIG_DEBUG_INFO_BTF=y CONFIG_DEBUG_INFO_BTF_MODULES=y; do
+	for symbol in CONFIG_DEBUG_INFO_BTF=y CONFIG_DEBUG_INFO_BTF_MODULES=y \
+		CONFIG_TUN=y CONFIG_WIREGUARD=y; do
 		if grep -qx "$symbol" "$kernel_config"; then
 			pass "${symbol%%=*} in the kernel build config"
 		else

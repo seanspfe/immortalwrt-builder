@@ -13,6 +13,83 @@ Nothing is built automatically: `.github/workflows/build.yml` only runs from the
 **Run workflow** button (or `gh workflow run`). A full build takes roughly 1.5–3
 hours per target on a standard runner.
 
+## What this build adds on top of honk
+
+Beyond the honk stack, the x86_64 image carries a working tool set so a fresh
+flash needs no `apk add` before it can be used or debugged.
+
+| Group | Packages |
+| --- | --- |
+| Shell | `zsh`, `git`, `git-http`, `oh-my-zsh` (trimmed: lib + git plugin + gallifrey theme) |
+| Network | `curl`, `ca-bundle`, `openssl-util` |
+| Monitoring | `htop`, `btop` |
+| Diagnostics | `tcpdump`, `socat`, `bind-dig`, `bind-host`, `lsof`, `iperf3`, `ethtool`, `nexttrace`, `speedtest` |
+| Utilities | `vim`, `tmux`, `jq`, `less`, `bash` |
+| Tailscale | `tailscale`, `luci-app-tailscale-community` |
+
+The gl-mt3000 image gets only the shell, curl and Tailscale: its 128 MB flash
+has no room for the diagnostic set.
+
+### Kernel options
+
+Both targets now build the kernel with:
+
+```text
+CONFIG_KERNEL_TUN=y
+CONFIG_KERNEL_WIREGUARD=y
+CONFIG_KERNEL_CRYPTO_CHACHA20POLY1305=y
+CONFIG_KERNEL_CRYPTO_CURVE25519=y
+CONFIG_KERNEL_CRYPTO_BLAKE2S=y
+CONFIG_KERNEL_NAMESPACES=y
+CONFIG_KERNEL_NET_NS=y
+CONFIG_KERNEL_CGROUPS=y
+```
+
+TUN is what Tailscale opens; without it the daemon refuses to start. The
+WireGuard options let tailscaled use the in-kernel implementation instead of
+carrying packets through wireguard-go. The namespace options make
+`unshare -n` work, which is how a test client is simulated on the gateway.
+
+### Custom packages
+
+`package/custom/` holds three packages built by this repository:
+
+| Package | Source | Why not upstream |
+| --- | --- | --- |
+| `nexttrace` | Prebuilt `nexttrace_linux_amd64` from GitHub releases | v1.7.6 needs Go 1.27; OpenWrt ships Go 1.26 |
+| `speedtest` | Ookla's prebuilt tarball | Ookla publishes no source |
+| `oh-my-zsh` | Trimmed copy, 212 KB | Upstream is a 13 MB git clone, useless at build time |
+
+### honk config
+
+`honk/config.dae.example` is installed as the packaged `/etc/honk/config.dae`
+by `scripts/prepare-tree.sh`. The subscription URL is the placeholder
+`$YOUR_SUB_LINK`; set it after flashing:
+
+```sh
+sed -i "s|\$YOUR_SUB_LINK|https://your-panel.example.com/api/sub/your-token|" /etc/honk/config.dae
+/etc/init.d/honk restart
+```
+
+`/etc/honk/config.dae` is a conffile, so a later package upgrade leaves an
+edited copy alone.
+
+### Tailscale and honk
+
+Tailscale's control plane and DERP servers must bypass the proxy. Add to the
+`routing` block:
+
+```dae
+domain(suffix: tailscale.com) -> direct
+domain(suffix: tailscale.io) -> direct
+domain(suffix: tailscale.net) -> direct
+```
+
+`dip(geoip:private)` already covers `100.64.0.0/10`, so tailnet traffic is
+direct without a separate rule. Start tailscaled with
+`--accept-dns=false --accept-routes=false` so it neither takes over port 53
+(honk needs it) nor the default route.
+
 ## Pinned versions
 
 Every pin is checked out and verified against its commit at build time, so a

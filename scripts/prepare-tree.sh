@@ -173,4 +173,22 @@ grep -q 'CARGO_PROFILE_RELEASE_LTO=false' "$installed_honk/Makefile" ||
 grep -q 'HONK_TARGET_ARCH' "$installed_honk/Makefile" ||
 	die "the honk package patch is missing HONK_TARGET_ARCH at $installed_honk/Makefile"
 
+log "Linking custom packages from this repository"
+custom_src=$repo_root/package/custom
+custom_dst=$openwrt_dir/package/custom
+[ -d "$custom_src" ] || die "package/custom is missing at $custom_src"
+mkdir -p "$custom_dst"
+for pkg in "$custom_src"/*/; do
+	name=$(basename "$pkg")
+	[ -r "$pkg/Makefile" ] || die "$name has no Makefile"
+	ln -sfn "$pkg" "$custom_dst/$name"
+	printf '  %s\n' "$name"
+done
+
+log "Installing the repository's honk config (subscription left as a placeholder)"
+honk_files=$packages_dir/honk/files
+[ -d "$honk_files" ] || die "the honk package has no files/ directory at $honk_files"
+cp "$repo_root/honk/config.dae.example" "$honk_files/config.dae"
+printf '  %s -> %s\n' "$repo_root/honk/config.dae.example" "$honk_files/config.dae"
+
 log "Build tree ready: $openwrt_dir"
