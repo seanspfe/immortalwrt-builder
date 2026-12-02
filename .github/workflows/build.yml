@@ -245,3 +245,106 @@ jobs:
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  # Publishes both targets into one release. Runs after every build in the
+  # matrix finished, so a failed target cannot publish a half set.
+  release:
+    name: Publish release
+    needs: build
+    if: success()
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download built images
+        uses: actions/download-artifact@v4
+        with:
+          pattern: immortalwrt-25.12.2-*
+          path: artifacts
+          merge-multiple: false
+
+      - name: Flatten artifacts
+        id: collect
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          # download-artifact nests one directory per artifact; copy every file
+          # into one flat directory so the release has a single asset list.
+          find artifacts -type f -exec cp -v {} release/ \;
+          # Two targets both ship a file named sha256sums; keep them apart.
+          for d in artifacts/*/; do
+            name=$(basename "$d")
+            case "$name" in
+              *-config-log) continue ;;
+            esac
+            if [ -f "$d/sha256sums" ]; then
+              cp "$d/sha256sums" "release/sha256sums.${name#immortalwrt-25.12.2-}"
+            fi
+          done
+          rm -f release/sha256sums
+          ls -lh release
+          echo "stamp=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Build release notes
+        id: notes
+        run: |
+          set -euo pipefail
+          tag="v25.12.2-ftrace-$(date -u +%Y%m%d)"
+          {
+            echo "ImmortalWrt v25.12.2 with **honk $HONK_TAG** and a kernel built with ftrace."
+            echo
+            echo "## What is new in this build"
+            echo
+            echo "The stock ImmortalWrt kernel ships without ftrace, so honk cannot"
+            echo "attach its UDP receive trace (`honk_udp_receive_candidate` on"
+            echo "`__skb_recv_udp` uses BPF fentry/fexit). On such a kernel honk logs"
+            echo "`kernel UDP trace attach unavailable` and UDP proxying silently falls"
+            echo "back to direct while TCP keeps working, which is easy to miss."
+            echo
+            echo "This build turns on `KERNEL_FTRACE`, `KERNEL_FUNCTION_TRACER`,"
+            echo "`KERNEL_DYNAMIC_FTRACE`, `KERNEL_FUNCTION_GRAPH_TRACER` and"
+            echo "`KERNEL_KALLSYMS`, and `verify-config.sh` now fails the build if any of"
+            echo "them is pruned by `make defconfig`."
+            echo
+            echo "## Verify after flashing"
+            echo
+            echo '```sh'
+            echo "cat /sys/kernel/debug/tracing/available_tracers"
+            echo "wc -l /sys/kernel/debug/tracing/available_filter_functions"
+            echo "logread | grep -i 'udp receive trace'"
+            echo '```'
+            echo
+            echo "Expect `function function_graph` from the first, a large count from the"
+            echo "second, and no `unavailable` line from the third."
+            echo
+            echo "## Pins"
+            echo
+            echo "- ImmortalWrt v25.12.2 (`$IMMORTALWRT_COMMIT`), kernel $IMMORTALWRT_KERNEL"
+            echo "- honk $HONK_TAG (`$HONK_COMMIT`), doona $DOONA_VERSION"
+            echo "- openwrt-packages `$PACKAGES_COMMIT`, Vantage $VANTAGE_TAG"
+            echo
+            echo "## Files"
+            echo
+            echo "x86_64: `immortalwrt-x86-64-generic-squashfs-combined-efi.img.gz` is the"
+            echo "recommended image; `...-ext4-combined-efi.img.gz` is the writable variant."
+            echo "Verify with the matching `sha256sums.x86-64`."
+            echo
+            echo "gl-mt3000: `immortalwrt-mediatek-filogic-glinet_gl-mt3000-squashfs-sysupgrade.bin`."
+          } > notes.md
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          cat notes.md
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="${{ steps.notes.outputs.tag }}"
+          gh release create "$tag" \
+            --repo "${{ github.repository }}" \
+            --title "ImmortalWrt v25.12.2 + honk $HONK_TAG + ftrace (${{ steps.collect.outputs.stamp }})" \
+            --notes-file notes.md \
+            release/*
