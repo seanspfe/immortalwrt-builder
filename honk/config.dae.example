@@ -1,0 +1,97 @@
+# honk config for ImmortalWrt x86_64 (科学上网网关)
+#
+# 使用方法：
+#   1. 复制到 /etc/honk/config.dae，chmod 600
+#   2. 把 <PANEL_HOST> / <BASE_DOMAIN> / <SUBSCRIPTION_TOKEN> 换成你自己的值
+#   3. /etc/init.d/honk restart（部分字段如 nfqueue_enable 需重启而非 reload）
+#
+# 注意：
+#   - nfqueue_enable 必须为 false，否则 LAN DNS 会被吞
+#   - dns 上游必须显式 -> direct，不能只指向 127.0.0.1:53（会自环）
+#   - 订阅必须 route: direct，否则节点挂掉就拉不到订阅
+#   - UDP 代理（hysteria2）需要内核带 ftrace/fentry；
+#     官方 ImmortalWrt 预编译内核没有，honk 会报
+#     "kernel UDP trace attach unavailable"，TCP 代理不受影响
+
+global {
+    wan_interface: auto
+    lan_interface: br-lan
+    log_level: info
+    dial_mode: domain++
+    auto_config_kernel_parameter: true
+    data_dir: '/etc/honk/data'
+    log_file: ''
+    tcp_check_url: 'https://www.gstatic.com/generate_204'
+    tcp_check_http_method: HEAD
+    udp_check_dns: 223.5.5.5:53, 119.29.29.29
+    check_interval: 300s
+    bootstrap_resolver: '223.5.5.5:53'
+    store_subscribe: true
+    nfqueue_enable: false
+    udp_warm_node_count: 0
+    preconnect_node_count: 0
+}
+
+dns {
+    ipversion_prefer: 4
+    upstream {
+        cn: 'udp://223.5.5.5:53' -> direct
+        cn2: 'udp://119.29.29.29:53' -> direct
+        remote: 'https://dns.google/dns-query' -> proxy
+    }
+    routing {
+        request {
+            qname(geosite:geolocation-cn) -> cn
+            qname(geosite:geolocation-!cn) -> remote
+            fallback: cn
+        }
+        response {
+            fallback: accept
+        }
+    }
+}
+
+routing {
+    dip(geoip:private) && !dport(53) -> direct(must)
+    dip(224.0.0.0/3, ff00::/8) -> direct
+    l4proto(udp) && dport(443) -> block
+    domain(suffix: <PANEL_HOST>) -> direct
+    domain(suffix: <BASE_DOMAIN>) -> direct
+    domain(geosite:geolocation-cn) -> direct
+    domain(geosite:category-games@cn) -> direct
+    domain(geosite:apple-cn) -> direct
+    dip(geoip:cn) -> direct
+    fallback: proxy
+}
+
+experimental {
+    clash_api {
+        external_controller: '127.0.0.1:9090'
+        default_mode: 'Rule'
+    }
+    native_api {
+        enabled: true
+        listen: '0.0.0.0:9527'
+        password_auth: true
+        config_write: true
+        ui: 'embedded'
+    }
+    cache_file {
+        enabled: true
+    }
+}
+
+subscription {
+    remna: 'https://<PANEL_HOST>/api/sub/<SUBSCRIPTION_TOKEN>' {
+        route: direct
+        interval: 3600s
+    }
+}
+
+group {
+    proxy {
+        filter: !name('direct', 'block')
+        policy: min_moving_avg
+        tolerance: 50
+    }
+}
