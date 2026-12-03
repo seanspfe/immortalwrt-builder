@@ -1,0 +1,31 @@
+#!/bin/sh
+#
+# Give the kernel a route for the tailnet range.
+#
+# network.tailscale uses `proto none`, so netifd installs no routes for it,
+# and tailscaled in nft-forced mode does not add this one either. Without it
+# the kernel has no idea 100.64.0.0/10 belongs on tailscale0 and hands those
+# packets to the default gateway, so every tailnet packet dies on the LAN.
+#
+# Symptom on a flashed router: `tailscale ping` works (it goes through
+# tailscaled's own path and never asks the kernel), while ICMP and TCP to any
+# 100.x peer fail, and tcpdump on tailscale0 shows the SYN arriving with no
+# SYN-ACK leaving.
+#
+# Written as a network route config rather than an `ip route add` so netifd
+# owns it and reloads/reboots keep it.
+
+[ -n "${IPKG_INSTROOT}" ] && exit 0
+
+uci -q delete network.tailscale_route
+uci set network.tailscale_route=route
+uci set network.tailscale_route.interface="tailscale"
+uci set network.tailscale_route.target="100.64.0.0/10"
+uci set network.tailscale_route.disabled="0"
+uci commit network
+
+# Reload only the tailscale interface: a full network reload would bounce the
+# LAN and drop the connection this is being applied over.
+/sbin/ifup tailscale >/dev/null 2>&1 || true
+
+exit 0

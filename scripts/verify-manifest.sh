@@ -124,9 +124,10 @@ else
 	for rootfs in $rootfs_list; do
 		label=${rootfs##*/build_dir/}
 		for f in \
+			etc/uci-defaults/97-tailscale-route \
 			etc/uci-defaults/98-root-shell \
 			etc/uci-defaults/99-tailscale-access \
-			etc/init.d/tailscale-dns; do
+			etc/hotplug.d/iface/30-tailscale-dns; do
 			if [ -f "$rootfs/$f" ]; then
 				pass "$label: $f"
 			else
@@ -134,22 +135,17 @@ else
 			fi
 		done
 
-		# The link is checked on its own because it has to point at our service,
-		# not merely resolve: a link to ../init.d/honk would satisfy a plain
-		# existence test and start the wrong thing at boot.
-		link="$rootfs/etc/rc.d/S81tailscale-dns"
-		if [ ! -L "$link" ]; then
-			fail "$label: etc/rc.d/S81tailscale-dns is missing or not a symlink"
-		else
-			link_target=$(readlink "$link" || true)
-			if [ "$link_target" != "../init.d/tailscale-dns" ]; then
-				fail "$label: S81tailscale-dns -> '$link_target', expected ../init.d/tailscale-dns"
-			elif [ ! -e "$link" ]; then
-				fail "$label: S81tailscale-dns points at ../init.d/tailscale-dns, which is missing"
+		# The old S81tailscale-dns service never ran: a USE_PROCD init script
+		# without a procd instance is skipped by rcS, so the DNS preference it
+		# was meant to apply was silently never set. The hotplug handler above
+		# replaces it, and its leftovers must not ship.
+		for f in etc/init.d/tailscale-dns etc/rc.d/S81tailscale-dns; do
+			if [ -e "$rootfs/$f" ]; then
+				fail "$label: $f is the retired S81 service and must not ship"
 			else
-				pass "$label: S81tailscale-dns -> ../init.d/tailscale-dns"
+				pass "$label: $f retired"
 			fi
-		fi
+		done
 
 		# oh-my-zsh has to land in the two home trees, not in the package root.
 		# A make variable inside its install loop silently expanded to nothing
