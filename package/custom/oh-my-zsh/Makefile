@@ -44,6 +44,8 @@ define Package/oh-my-zsh/conffiles
 /root/.zshrc
 endef
 
+# INSTALL_CONF is plain `install -m0600`: unlike INSTALL_DIR it does not create
+# the parent directory, so /etc/skel and /root have to exist first.
 define Package/oh-my-zsh/install
 	# oh-my-zsh.sh sources tools/check_for_upgrade.sh at startup, so the entry
 	# script and tools/ are not optional. custom/ and cache/ must exist or the
@@ -57,6 +59,7 @@ define Package/oh-my-zsh/install
 		$(CP) ./files/themes/gallifrey.zsh-theme "$(1)$$d/themes/"; \
 		$(CP) ./files/tools/* "$(1)$$d/tools/"; \
 	done
+	$(INSTALL_DIR) $(1)/etc/skel $(1)/root
 	$(INSTALL_CONF) ./files/zshrc $(1)/etc/skel/.zshrc
 	$(INSTALL_CONF) ./files/zshrc $(1)/root/.zshrc
 endef
