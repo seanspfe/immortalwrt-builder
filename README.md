@@ -62,13 +62,45 @@ simulated on the gateway.
 
 ### Custom packages
 
-`package/custom/` holds three packages built by this repository:
+`package/custom/` holds four packages built by this repository:
 
 | Package | Source | Why not upstream |
 | --- | --- | --- |
-| `nexttrace` | Prebuilt `nexttrace_linux_amd64` from GitHub releases | v1.7.6 needs Go 1.27; OpenWrt ships Go 1.26 |
+| `nexttrace-bin` | Prebuilt `nexttrace_linux_amd64` from GitHub releases | v1.7.6 needs Go 1.27; OpenWrt ships Go 1.26. x86_64 only |
 | `speedtest` | Ookla's prebuilt tarball | Ookla publishes no source |
 | `oh-my-zsh` | Trimmed copy, 212 KB | Upstream is a 13 MB git clone, useless at build time |
+| `uci-defaults` | First-boot scripts in `files/` | Ships the settings a stock image gets wrong |
+
+`nexttrace-bin` is named that way on purpose: `package/feeds/*` outranks
+`package/custom/*`, so a package called plain `nexttrace` is silently replaced
+by the feed's 1.7.2 build. It also carries `DEPENDS:=@TARGET_x86_64`, because
+only an amd64 binary is published for it; gl-mt3000 ships without nexttrace,
+and `scripts/verify-manifest.sh` only asserts it on x86_64.
+
+### First boot
+
+`package/custom/uci-defaults` ships four things a stock flash does not do for
+itself. All of them are idempotent, so a second boot changes nothing:
+
+| File | What it fixes |
+| --- | --- |
+| `etc/uci-defaults/98-root-shell` | root logs in with ash even though zsh is installed |
+| `etc/uci-defaults/99-tailscale-access` | dropbear binds to the LAN only; fw4 drops everything from `tailscale0` |
+| `etc/init.d/tailscale-dns` | Tailscale takes over `/etc/resolv.conf` (MagicDNS) |
+| `etc/rc.d/S81tailscale-dns` | starts the above after `tailscaled`, which is `S80` |
+
+The DNS one cannot be a uci-defaults script: `tailscale set` talks to the
+daemon over a unix socket, and `/etc/uci-defaults` runs at `S10boot` while
+`tailscaled` only starts at `S80tailscale`. It is a service for that reason,
+and its `rc.d` link is created in the package install rule rather than by
+`postinst`, because a package baked into an image never runs its postinst on
+the device. The same reason is why the root shell is changed by a script
+instead of by `oh-my-zsh` postinst.
+
+`scripts/verify-manifest.sh` checks these four files in the staged rootfs
+instead of trusting the manifest package name: a same-named package elsewhere
+in the tree would shadow this one and the files would never ship.
+
 
 ### honk config
 
