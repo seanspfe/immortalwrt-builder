@@ -48,8 +48,12 @@ uci commit firewall
 # --- 3. Tailscale must not take over /etc/resolv.conf ---------------------
 # LuCI's login runs plain `tailscale login`, which leaves CorpDNS at its
 # default (true). honk owns port 53 and its own split-DNS policy, so MagicDNS
-# on top of it only muddies which resolver answered. This fails harmlessly
-# while logged out; the setting sticks once the device is up.
-tailscale set --accept-dns=false >/dev/null 2>&1 || true
+# on top of it only muddies which resolver answered.
+#
+# The preference cannot be set from here: `tailscale set` talks to tailscaled
+# over its unix socket, and this script runs at S10boot while tailscaled only
+# starts at S80tailscale. Calling it here fails with "not running?" and the
+# error is easy to miss. The S81tailscale-dns service shipped in this package
+# does it after the daemon is up.
 
 exit 0

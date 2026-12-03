@@ -28,9 +28,11 @@ define Package/uci-defaults
 endef
 
 define Package/uci-defaults/description
- Runs once on first boot: lets dropbear listen on every address, opens SSH and
- the Web ports on tailscale0 only, and turns off Tailscale's DNS takeover.
- Every step is idempotent, so re-running the script is harmless.
+ Runs once on first boot: lets dropbear listen on every address and opens SSH
+ and the Web ports on tailscale0 only. Also installs the S81tailscale-dns
+ service, which turns off Tailscale's DNS takeover once tailscaled is up: the
+ preference cannot be set at S10, the daemon is not listening yet.
+ Every step is idempotent, so re-running the scripts is harmless.
 endef
 
 define Build/Prepare
@@ -43,7 +45,17 @@ endef
 
 define Package/uci-defaults/install
 	$(INSTALL_DIR) $(1)/etc/uci-defaults
+	$(INSTALL_BIN) ./files/98-root-shell $(1)/etc/uci-defaults/
 	$(INSTALL_BIN) ./files/99-tailscale-access $(1)/etc/uci-defaults/
+
+	$(INSTALL_DIR) $(1)/etc/init.d
+	$(INSTALL_BIN) ./files/tailscale-dns-init $(1)/etc/init.d/tailscale-dns
+
+# The rc.d link is what actually starts a service, and a package baked into an
+# image never runs its postinst on the device, so the link is created here
+# rather than by 'enable'.
+	$(INSTALL_DIR) $(1)/etc/rc.d
+	$(LN) ../init.d/tailscale-dns $(1)/etc/rc.d/S81tailscale-dns
 endef
 
 $(eval $(call BuildPackage,uci-defaults))

@@ -1,0 +1,20 @@
+#!/bin/sh
+#
+# Log root in with zsh.
+#
+# oh-my-zsh installs /root/.zshrc and /root/.oh-my-zsh, but nothing changes
+# root's login shell: the package's postinst runs at image build time, where
+# IPKG_INSTROOT is set, and a package baked into the image never runs postinst
+# on the device. chsh is not installed either, so the postinst fallback never
+# fires. The result is a flash that has zsh and oh-my-zsh but still opens ash.
+#
+# This runs at S10boot, before anyone can log in. Idempotent.
+
+[ -n "${IPKG_INSTROOT}" ] && exit 0
+[ -x /usr/bin/zsh ] || exit 0
+
+if ! grep -q "^root:.*:/usr/bin/zsh$" /etc/passwd; then
+	sed -i "s|^\(root:.*:\)/bin/ash$|\1/usr/bin/zsh|" /etc/passwd
+fi
+
+exit 0
