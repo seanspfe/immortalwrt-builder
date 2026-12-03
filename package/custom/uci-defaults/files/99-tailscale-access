@@ -53,7 +53,10 @@ uci commit firewall
 # The preference cannot be set from here: `tailscale set` talks to tailscaled
 # over its unix socket, and this script runs at S10boot while tailscaled only
 # starts at S80tailscale. Calling it here fails with "not running?" and the
-# error is easy to miss. The S81tailscale-dns service shipped in this package
-# does it after the daemon is up.
+# error is easy to miss.
+#
+# 30-tailscale-dns handles it instead, as a hotplug handler on ifup of
+# tailscale. An S81 init script was tried first and never ran at all: rcS
+# skips a USE_PROCD service that opens no procd instance.
 
 exit 0

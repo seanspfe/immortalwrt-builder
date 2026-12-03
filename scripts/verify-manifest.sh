@@ -135,6 +135,26 @@ else
 			fi
 		done
 
+		# hotplug only runs a file it can execute, so the handler needs the mode
+		# bit or it is a silent no-op that still looks shipped.
+		if [ -x "$rootfs/etc/hotplug.d/iface/30-tailscale-dns" ]; then
+			pass "$label: 30-tailscale-dns is executable"
+		else
+			fail "$label: 30-tailscale-dns is not executable and would never run"
+		fi
+		# The uci-defaults scripts are sourced with `.`, so they only have to
+		# be readable; /etc/init.d/boot does not care about the execute bit.
+		for f in \
+			etc/uci-defaults/97-tailscale-route \
+			etc/uci-defaults/98-root-shell \
+			etc/uci-defaults/99-tailscale-access; do
+			if [ -r "$rootfs/$f" ]; then
+				pass "$label: $f is readable"
+			else
+				fail "$label: $f is not readable and would never run"
+			fi
+		done
+
 		# The old S81tailscale-dns service never ran: a USE_PROCD init script
 		# without a procd instance is skipped by rcS, so the DNS preference it
 		# was meant to apply was silently never set. The hotplug handler above
