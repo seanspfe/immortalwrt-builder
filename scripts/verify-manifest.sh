@@ -80,14 +80,20 @@ if [ "$target" = "x86_64" ]; then
 	done
 fi
 
-echo "== nexttrace version in the image"
-# The feed ships 1.7.2; nexttrace-bin is the prebuilt 1.7.6. A 1.7.2 here means
-# package/feeds/* won over package/custom/* again.
-nt_line=$(printf '%s\n' "$packages" | grep -x 'nexttrace-bin' || true)
-if [ -n "$nt_line" ]; then
-	pass "nexttrace-bin present"
-else
-	fail "nexttrace-bin is missing (feed nexttrace may have won)"
+# nexttrace-bin is an x86_64-only prebuilt binary (the Makefile is guarded by
+# @TARGET_x86_64 and fetches nexttrace_linux_amd64), so its absence on the
+# MediaTek target is correct rather than a regression. Only assert it here.
+if [ "$target" = "x86_64" ]; then
+	echo "== nexttrace version in the image"
+	# The feed ships 1.7.2; nexttrace-bin is the prebuilt 1.7.6. A 1.7.2 here
+	# means package/feeds/* won over package/custom/* again.
+	if printf '%s\n' "$packages" | grep -qx 'nexttrace-bin'; then
+		pass "nexttrace-bin present"
+	elif printf '%s\n' "$packages" | grep -qx 'nexttrace'; then
+		fail "nexttrace is the feed's 1.7.2, not nexttrace-bin"
+	else
+		fail "nexttrace-bin is missing from the image"
+	fi
 fi
 
 echo "== TUN and WireGuard modules in the image"
@@ -98,6 +104,28 @@ for package in kmod-tun kmod-wireguard; do
 		fail "$package is missing from the image"
 	fi
 done
+
+# The manifest only proves a package called uci-defaults was selected, not
+# that it is ours: a same-named package elsewhere in the tree would win and the
+# first-boot scripts would silently never ship. Check the files themselves in
+# the staged rootfs, which is what actually goes into the image.
+echo "== first-boot files in the staged rootfs"
+rootfs=$(find "$openwrt_dir/build_dir" -maxdepth 3 -type d -name 'root-*' 2>/dev/null | head -n1)
+if [ -n "$rootfs" ]; then
+	for f in \
+		etc/uci-defaults/98-root-shell \
+		etc/uci-defaults/99-tailscale-access \
+		etc/init.d/tailscale-dns \
+		etc/rc.d/S81tailscale-dns; do
+		if [ -e "$rootfs/$f" ]; then
+			pass "$f in the rootfs"
+		else
+			fail "$f is missing from the rootfs"
+		fi
+	done
+else
+	printf '  skip no staged rootfs under %s/build_dir\n' "$openwrt_dir"
+fi
 
 echo "== excluded packages"
 for package in bridger ua3f golang; do
