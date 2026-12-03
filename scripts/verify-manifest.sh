@@ -110,21 +110,47 @@ done
 # first-boot scripts would silently never ship. Check the files themselves in
 # the staged rootfs, which is what actually goes into the image.
 echo "== first-boot files in the staged rootfs"
-rootfs=$(find "$openwrt_dir/build_dir" -maxdepth 3 -type d -name 'root-*' 2>/dev/null | head -n1)
-if [ -n "$rootfs" ]; then
-	for f in \
-		etc/uci-defaults/98-root-shell \
-		etc/uci-defaults/99-tailscale-access \
-		etc/init.d/tailscale-dns \
-		etc/rc.d/S81tailscale-dns; do
-		if [ -e "$rootfs/$f" ]; then
-			pass "$f in the rootfs"
+# A missing rootfs is a failure, not a skip: if the layout ever changes, this
+# gate would otherwise turn green without checking anything, which is worse
+# than not having it at all.
+#
+# Every root-* directory is checked, not just the first: with per-device rootfs
+# there is one per device, and a package missing from one image is exactly the
+# kind of thing this is meant to catch.
+rootfs_list=$(find "$openwrt_dir/build_dir" -maxdepth 3 -type d -name 'root-*' 2>/dev/null | sort)
+if [ -z "$rootfs_list" ]; then
+	fail "no staged rootfs under $openwrt_dir/build_dir; first-boot files not checked"
+else
+	for rootfs in $rootfs_list; do
+		label=${rootfs##*/build_dir/}
+		for f in \
+			etc/uci-defaults/98-root-shell \
+			etc/uci-defaults/99-tailscale-access \
+			etc/init.d/tailscale-dns; do
+			if [ -f "$rootfs/$f" ]; then
+				pass "$label: $f"
+			else
+				fail "$label: $f is missing"
+			fi
+		done
+
+		# The link is checked on its own because it has to point at our service,
+		# not merely resolve: a link to ../init.d/honk would satisfy a plain
+		# existence test and start the wrong thing at boot.
+		link="$rootfs/etc/rc.d/S81tailscale-dns"
+		if [ ! -L "$link" ]; then
+			fail "$label: etc/rc.d/S81tailscale-dns is missing or not a symlink"
 		else
-			fail "$f is missing from the rootfs"
+			link_target=$(readlink "$link" || true)
+			if [ "$link_target" != "../init.d/tailscale-dns" ]; then
+				fail "$label: S81tailscale-dns -> '$link_target', expected ../init.d/tailscale-dns"
+			elif [ ! -e "$link" ]; then
+				fail "$label: S81tailscale-dns points at ../init.d/tailscale-dns, which is missing"
+			else
+				pass "$label: S81tailscale-dns -> ../init.d/tailscale-dns"
+			fi
 		fi
 	done
-else
-	printf '  skip no staged rootfs under %s/build_dir\n' "$openwrt_dir"
 fi
 
 echo "== excluded packages"
