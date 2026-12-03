@@ -43,6 +43,9 @@ define Build/Compile
 	# Shell script only.
 endef
 
+# The rc.d link is what actually starts a service, and a package baked into an
+# image never runs its postinst on the device, so the link is created here
+# rather than by 'enable'.
 define Package/uci-defaults/install
 	$(INSTALL_DIR) $(1)/etc/uci-defaults
 	$(INSTALL_BIN) ./files/98-root-shell $(1)/etc/uci-defaults/
@@ -51,9 +54,6 @@ define Package/uci-defaults/install
 	$(INSTALL_DIR) $(1)/etc/init.d
 	$(INSTALL_BIN) ./files/tailscale-dns-init $(1)/etc/init.d/tailscale-dns
 
-# The rc.d link is what actually starts a service, and a package baked into an
-# image never runs its postinst on the device, so the link is created here
-# rather than by 'enable'.
 	$(INSTALL_DIR) $(1)/etc/rc.d
 	$(LN) ../init.d/tailscale-dns $(1)/etc/rc.d/S81tailscale-dns
 endef
