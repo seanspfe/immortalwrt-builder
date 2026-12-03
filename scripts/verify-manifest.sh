@@ -135,6 +135,11 @@ else
 			fi
 		done
 
+		# One pass/fail pair here covers every file in the list, so the number of
+		# lines in this script is not the number of checks a run reports: adding a
+		# fifth file changes nothing above but adds one to the total. Count with
+		# `bash verify-manifest.sh <target> <dir> | tail -1` when comparing runs.
+		#
 		# Both kinds only have to exist and be readable. hotplug-call runs its
 		# scripts with `.` and guards on [ -f ], not on the mode; uci-defaults
 		# does the same. The stock 20-firewall handler in this very image is
