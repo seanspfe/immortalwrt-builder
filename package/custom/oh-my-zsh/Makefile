@@ -49,13 +49,13 @@ define Package/oh-my-zsh/install
 	# script and tools/ are not optional. custom/ and cache/ must exist or the
 	# framework warns on every shell.
 	for d in /etc/skel/.oh-my-zsh /root/.oh-my-zsh; do \
-		$(INSTALL_DIR) $$(1)$$$$d/lib $$(1)$$$$d/plugins $$(1)$$$$d/themes \
-			$$(1)$$$$d/tools $$(1)$$$$d/custom $$(1)$$$$d/cache; \
-		$(CP) ./files/oh-my-zsh.sh $$(1)$$$$d/; \
-		$(CP) ./files/lib/* $$(1)$$$$d/lib/; \
-		$(CP) ./files/plugins/git $$(1)$$$$d/plugins/; \
-		$(CP) ./files/themes/gallifrey.zsh-theme $$(1)$$$$d/themes/; \
-		$(CP) ./files/tools/* $$(1)$$$$d/tools/; \
+		$(INSTALL_DIR) "$(1)$$d/lib" "$(1)$$d/plugins" "$(1)$$d/themes" \
+			"$(1)$$d/tools" "$(1)$$d/custom" "$(1)$$d/cache"; \
+		$(CP) ./files/oh-my-zsh.sh "$(1)$$d/"; \
+		$(CP) ./files/lib/* "$(1)$$d/lib/"; \
+		$(CP) ./files/plugins/git "$(1)$$d/plugins/"; \
+		$(CP) ./files/themes/gallifrey.zsh-theme "$(1)$$d/themes/"; \
+		$(CP) ./files/tools/* "$(1)$$d/tools/"; \
 	done
 	$(INSTALL_CONF) ./files/zshrc $(1)/etc/skel/.zshrc
 	$(INSTALL_CONF) ./files/zshrc $(1)/root/.zshrc
