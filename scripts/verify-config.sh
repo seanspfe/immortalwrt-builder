@@ -94,6 +94,9 @@ do
 	require_y "$symbol"
 done
 
+echo "== first-boot defaults (tailnet access)"
+require_y PACKAGE_uci-defaults
+
 echo "== Tailscale and its LuCI page"
 for symbol in \
 	PACKAGE_tailscale \
@@ -155,7 +158,7 @@ x86_64)
 		PACKAGE_lsof PACKAGE_iperf3 PACKAGE_bind-dig PACKAGE_bind-host \
 		PACKAGE_vim PACKAGE_tmux PACKAGE_jq PACKAGE_less PACKAGE_bash \
 		PACKAGE_curl PACKAGE_openssl-util \
-		PACKAGE_nexttrace PACKAGE_speedtest
+		PACKAGE_nexttrace-bin PACKAGE_speedtest
 	do
 		require_y "$symbol"
 	done

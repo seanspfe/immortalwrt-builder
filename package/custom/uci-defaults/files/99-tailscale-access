@@ -1,0 +1,55 @@
+#!/bin/sh
+#
+# Tailnet access on first boot.
+#
+# Two things the stock image gets wrong for a router that should be reachable
+# over Tailscale:
+#
+#   1. dropbear ships with `option Interface 'lan'`, so it binds to the LAN
+#      address only and tailscale0:22 refuses connections.
+#   2. fw4's input chain has `policy drop` and only jumps into input_lan for
+#      br-lan. Tailscale's own ts-input chain lives in inet ts-postrouting, a
+#      different table, so it never sees this traffic.
+#
+# Every step is idempotent: the firewall rules use named sections, so running
+# this twice leaves one copy of each.
+
+[ -n "${IPKG_INSTROOT}" ] && exit 0
+
+# --- 1. dropbear listens on every address ---------------------------------
+# Removing the option is what "all interfaces" means here; setting it to an
+# empty string makes uci drop the option anyway.
+uci -q delete dropbear.main.Interface
+uci commit dropbear
+/etc/init.d/dropbear restart >/dev/null 2>&1
+
+# --- 2. firewall: SSH and Web on tailscale0 only --------------------------
+uci -q delete firewall.tailscale_ssh
+uci set firewall.tailscale_ssh=rule
+uci set firewall.tailscale_ssh.name='Allow-SSH-Tailscale'
+uci set firewall.tailscale_ssh.src='*'
+uci set firewall.tailscale_ssh.proto='tcp'
+uci set firewall.tailscale_ssh.dest_port='22'
+uci set firewall.tailscale_ssh.target='ACCEPT'
+uci set firewall.tailscale_ssh.device='tailscale0'
+
+uci -q delete firewall.tailscale_web
+uci set firewall.tailscale_web=rule
+uci set firewall.tailscale_web.name='Allow-Web-Tailscale'
+uci set firewall.tailscale_web.src='*'
+uci set firewall.tailscale_web.proto='tcp'
+uci set firewall.tailscale_web.dest_port='80 443 9527'
+uci set firewall.tailscale_web.target='ACCEPT'
+uci set firewall.tailscale_web.device='tailscale0'
+
+uci commit firewall
+/etc/init.d/firewall reload >/dev/null 2>&1
+
+# --- 3. Tailscale must not take over /etc/resolv.conf ---------------------
+# LuCI's login runs plain `tailscale login`, which leaves CorpDNS at its
+# default (true). honk owns port 53 and its own split-DNS policy, so MagicDNS
+# on top of it only muddies which resolver answered. This fails harmlessly
+# while logged out; the setting sticks once the device is up.
+tailscale set --accept-dns=false >/dev/null 2>&1 || true
+
+exit 0

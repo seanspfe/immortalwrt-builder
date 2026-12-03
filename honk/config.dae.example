@@ -52,13 +52,28 @@ dns {
 }
 
 routing {
+    # Diagnostics must reach the real path. Without these, nexttrace reports
+    # the proxy's route and speedtest times out behind the proxy.
+    pname(nexttrace, ntr) -> direct
+    pname(speedtest) -> direct
+
+    # Tailscale's control plane and DERP must bypass the proxy. If every proxy
+    # node dies and these go through the proxy too, Tailscale dies with them
+    # and the router can no longer be reached remotely to fix it.
+    domain(suffix: tailscale.com) -> direct
+    domain(suffix: tailscale.io) -> direct
+    domain(suffix: tailscale.net) -> direct
+
     dip(geoip:private) && !dport(53) -> direct(must)
     dip(224.0.0.0/3, ff00::/8) -> direct
     l4proto(udp) && dport(443) -> block
-    # 订阅面板域名直连，避免节点全挂时拉不到订阅
-    # 把下面两行换成你订阅链接里的域名
-    # domain(suffix: your-panel.example.com) -> direct
-    # domain(suffix: example.com) -> direct
+
+    # The subscription panel stays direct for the same reason: a dead node must
+    # not block the refresh that would bring the nodes back. Replace the two
+    # placeholders with your own panel host and its base domain.
+    domain(suffix: YOUR_PANEL_HOST) -> direct
+    domain(suffix: YOUR_BASE_DOMAIN) -> direct
+
     domain(geosite:geolocation-cn) -> direct
     domain(geosite:category-games@cn) -> direct
     domain(geosite:apple-cn) -> direct

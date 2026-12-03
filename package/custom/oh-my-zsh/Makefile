@@ -45,19 +45,34 @@ define Package/oh-my-zsh/conffiles
 endef
 
 define Package/oh-my-zsh/install
-	# Skeleton for new users
-	$(INSTALL_DIR) $(1)/etc/skel/.oh-my-zsh
-	$(CP) ./files/lib $(1)/etc/skel/.oh-my-zsh/
-	$(CP) ./files/plugins $(1)/etc/skel/.oh-my-zsh/
-	$(CP) ./files/themes $(1)/etc/skel/.oh-my-zsh/
+	# oh-my-zsh.sh sources tools/check_for_upgrade.sh at startup, so the entry
+	# script and tools/ are not optional. custom/ and cache/ must exist or the
+	# framework warns on every shell.
+	for d in /etc/skel/.oh-my-zsh /root/.oh-my-zsh; do \
+		$(INSTALL_DIR) $$(1)$$$$d/lib $$(1)$$$$d/plugins $$(1)$$$$d/themes \
+			$$(1)$$$$d/tools $$(1)$$$$d/custom $$(1)$$$$d/cache; \
+		$(CP) ./files/oh-my-zsh.sh $$(1)$$$$d/; \
+		$(CP) ./files/lib/* $$(1)$$$$d/lib/; \
+		$(CP) ./files/plugins/git $$(1)$$$$d/plugins/; \
+		$(CP) ./files/themes/gallifrey.zsh-theme $$(1)$$$$d/themes/; \
+		$(CP) ./files/tools/* $$(1)$$$$d/tools/; \
+	done
 	$(INSTALL_CONF) ./files/zshrc $(1)/etc/skel/.zshrc
-
-	# OpenWrt logs in as root; give root the same setup
-	$(INSTALL_DIR) $(1)/root/.oh-my-zsh
-	$(CP) ./files/lib $(1)/root/.oh-my-zsh/
-	$(CP) ./files/plugins $(1)/root/.oh-my-zsh/
-	$(CP) ./files/themes $(1)/root/.oh-my-zsh/
 	$(INSTALL_CONF) ./files/zshrc $(1)/root/.zshrc
+endef
+
+# OpenWrt logs in as root; point it at zsh so a fresh flash lands in the
+# configured shell instead of ash. Guarded by IPKG_INSTROOT so the build host
+# is never touched, and by an existence check because zsh is a dependency but
+# the order is not guaranteed on every install path.
+define Package/oh-my-zsh/postinst
+#!/bin/sh
+[ -n "${IPKG_INSTROOT}" ] && exit 0
+if [ -x /usr/bin/zsh ]; then
+	chsh -s /usr/bin/zsh root 2>/dev/null ||
+		sed -i 's|^root:\(.*\):/bin/ash$|root:\1:/usr/bin/zsh|' /etc/passwd
+fi
+exit 0
 endef
 
 $(eval $(call BuildPackage,oh-my-zsh))

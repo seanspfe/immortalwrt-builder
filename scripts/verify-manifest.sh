@@ -39,7 +39,7 @@ required="honk luci-app-honk luci-lib-daeuniverse luci-theme-vantage
 luci-i18n-vantage-theme-zh-cn vmlinux-btf-builtin libstdcpp kmod-veth
 kmod-sched-core kmod-sched-bpf kmod-nft-core kmod-nft-queue kmod-nfnetlink-queue
 kmod-nf-conntrack v2ray-geoip v2ray-geosite nftables-json firewall4
-zsh git git-http oh-my-zsh curl ca-bundle tailscale
+zsh git git-http oh-my-zsh curl ca-bundle tailscale uci-defaults
 luci-app-tailscale-community"
 
 echo "== required packages in the image"
@@ -58,7 +58,7 @@ done
 if [ "$target" = "x86_64" ]; then
 	echo "== x86/64 tool set in the image"
 	for package in htop btop tcpdump socat lsof iperf3 bind-dig bind-host \
-		vim tmux jq less bash openssl-util nexttrace speedtest
+		vim tmux jq less bash openssl-util nexttrace-bin speedtest
 	do
 		if printf '%s\n' "$packages" | grep -qx "$package"; then
 			pass "$package"
@@ -78,6 +78,16 @@ if [ "$target" = "x86_64" ]; then
 			fail "$package is missing from the image"
 		fi
 	done
+fi
+
+echo "== nexttrace version in the image"
+# The feed ships 1.7.2; nexttrace-bin is the prebuilt 1.7.6. A 1.7.2 here means
+# package/feeds/* won over package/custom/* again.
+nt_line=$(printf '%s\n' "$packages" | grep -x 'nexttrace-bin' || true)
+if [ -n "$nt_line" ]; then
+	pass "nexttrace-bin present"
+else
+	fail "nexttrace-bin is missing (feed nexttrace may have won)"
 fi
 
 echo "== TUN and WireGuard modules in the image"
