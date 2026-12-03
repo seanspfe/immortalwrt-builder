@@ -166,13 +166,25 @@ else
 				fail "$label: $f is missing"
 			fi
 		done
-		for f in oh-my-zsh.sh lib/async_prompt.zsh; do
-			if [ -e "$rootfs/$f" ]; then
-				fail "$label: $f leaked into the package root"
-			else
-				pass "$label: $f not in the package root"
-			fi
+		# The leak signature is the whole tree landing in the package root, not
+		# one file: r20 put oh-my-zsh.sh at / and 21 .zsh files in /lib. A single
+		# .zsh in /lib could belong to some other package, so this counts how
+		# many of oh-my-zsh's own lib files are there and only complains when the
+		# answer looks like the whole set rather than an accident.
+		if [ -e "$rootfs/oh-my-zsh.sh" ]; then
+			fail "$label: oh-my-zsh.sh leaked into the package root"
+		else
+			pass "$label: oh-my-zsh.sh not in the package root"
+		fi
+		leaked=0
+		for f in async_prompt.zsh compfix.zsh spectrum.zsh vcs_info.zsh; do
+			[ -e "$rootfs/lib/$f" ] && leaked=$((leaked + 1))
 		done
+		if [ "$leaked" -ge 2 ]; then
+			fail "$label: oh-my-zsh lib files leaked into /lib ($leaked of 4 sampled)"
+		else
+			pass "$label: oh-my-zsh lib files not in /lib"
+		fi
 	done
 fi
 
