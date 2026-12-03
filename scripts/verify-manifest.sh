@@ -171,6 +171,12 @@ else
 		# .zsh in /lib could belong to some other package, so this counts how
 		# many of oh-my-zsh's own lib files are there and only complains when the
 		# answer looks like the whole set rather than an accident.
+		#
+		# The >= 2 threshold assumes the install recipe has no shell loop: with no
+		# loop variable there is nothing that can drop a destination for just one
+		# iteration, so a real breakage moves the whole set. If a `for d in ...`
+		# ever comes back, revisit this -- a single-iteration bug would then leak
+		# one or two files and slip under the threshold.
 		if [ -e "$rootfs/oh-my-zsh.sh" ]; then
 			fail "$label: oh-my-zsh.sh leaked into the package root"
 		else
