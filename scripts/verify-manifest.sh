@@ -135,25 +135,36 @@ else
 			fi
 		done
 
-		# hotplug only runs a file it can execute, so the handler needs the mode
-		# bit or it is a silent no-op that still looks shipped.
-		if [ -x "$rootfs/etc/hotplug.d/iface/30-tailscale-dns" ]; then
-			pass "$label: 30-tailscale-dns is executable"
-		else
-			fail "$label: 30-tailscale-dns is not executable and would never run"
-		fi
-		# The uci-defaults scripts are sourced with `.`, so they only have to
-		# be readable; /etc/init.d/boot does not care about the execute bit.
+		# Both kinds only have to exist and be readable. hotplug-call runs its
+		# scripts with `.` and guards on [ -f ], not on the mode; uci-defaults
+		# does the same. The stock 20-firewall handler in this very image is
+		# 644 and works, so an execute-bit assertion here would be checking a
+		# rule neither mechanism has.
 		for f in \
 			etc/uci-defaults/97-tailscale-route \
 			etc/uci-defaults/98-root-shell \
-			etc/uci-defaults/99-tailscale-access; do
+			etc/uci-defaults/99-tailscale-access \
+			etc/hotplug.d/iface/30-tailscale-dns; do
 			if [ -r "$rootfs/$f" ]; then
 				pass "$label: $f is readable"
 			else
 				fail "$label: $f is not readable and would never run"
 			fi
 		done
+
+		# These two guards are what make the scripts survive a cold boot and a
+		# build host respectively; losing either is invisible in a successful
+		# build.
+		if grep -q "/var/run/tailscale/tailscaled.sock" "$rootfs/etc/hotplug.d/iface/30-tailscale-dns"; then
+			pass "$label: 30-tailscale-dns waits for the tailscaled socket"
+		else
+			fail "$label: 30-tailscale-dns no longer waits for the tailscaled socket"
+		fi
+		if grep -q IPKG_INSTROOT "$rootfs/etc/uci-defaults/97-tailscale-route"; then
+			pass "$label: 97-tailscale-route guards on IPKG_INSTROOT"
+		else
+			fail "$label: 97-tailscale-route would run uci/ifup on the build host"
+		fi
 
 		# The old S81tailscale-dns service never ran: a USE_PROCD init script
 		# without a procd instance is skipped by rcS, so the DNS preference it
