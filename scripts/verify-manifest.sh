@@ -150,6 +150,29 @@ else
 				pass "$label: S81tailscale-dns -> ../init.d/tailscale-dns"
 			fi
 		fi
+
+		# oh-my-zsh has to land in the two home trees, not in the package root.
+		# A make variable inside its install loop silently expanded to nothing
+		# once and put oh-my-zsh.sh in / and 21 .zsh files in /lib, which the
+		# build did not notice; the manifest only listed the package name.
+		for f in \
+			root/.oh-my-zsh/oh-my-zsh.sh \
+			etc/skel/.oh-my-zsh/oh-my-zsh.sh \
+			root/.zshrc \
+			etc/skel/.zshrc; do
+			if [ -f "$rootfs/$f" ]; then
+				pass "$label: $f"
+			else
+				fail "$label: $f is missing"
+			fi
+		done
+		for f in oh-my-zsh.sh lib/async_prompt.zsh; do
+			if [ -e "$rootfs/$f" ]; then
+				fail "$label: $f leaked into the package root"
+			else
+				pass "$label: $f not in the package root"
+			fi
+		done
 	done
 fi
 

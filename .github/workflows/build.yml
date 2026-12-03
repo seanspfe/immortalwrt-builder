@@ -295,47 +295,53 @@ jobs:
           # Include the run number: a date alone collides when the same day is
           # built twice, and gh release create then fails on the existing tag.
           tag="v25.12.2-ftrace-$(date -u +%Y%m%d)-r${{ github.run_number }}"
-          {
-            echo "ImmortalWrt v25.12.2 with **honk $HONK_TAG** and a kernel built with ftrace."
-            echo
-            echo "## What is new in this build"
-            echo
-            echo "The stock ImmortalWrt kernel ships without ftrace, so honk cannot"
-            echo "attach its UDP receive trace (`honk_udp_receive_candidate` on"
-            echo "`__skb_recv_udp` uses BPF fentry/fexit). On such a kernel honk logs"
-            echo "`kernel UDP trace attach unavailable` and UDP proxying silently falls"
-            echo "back to direct while TCP keeps working, which is easy to miss."
-            echo
-            echo "This build turns on `KERNEL_FTRACE`, `KERNEL_FUNCTION_TRACER`,"
-            echo "`KERNEL_DYNAMIC_FTRACE`, `KERNEL_FUNCTION_GRAPH_TRACER` and"
-            echo "`KERNEL_KALLSYMS`, and `verify-config.sh` now fails the build if any of"
-            echo "them is pruned by `make defconfig`."
-            echo
-            echo "## Verify after flashing"
-            echo
-            echo '```sh'
-            echo "cat /sys/kernel/debug/tracing/available_tracers"
-            echo "wc -l /sys/kernel/debug/tracing/available_filter_functions"
-            echo "logread | grep -i 'udp receive trace'"
-            echo '```'
-            echo
-            echo "Expect `function function_graph` from the first, a large count from the"
-            echo "second, and no `unavailable` line from the third."
-            echo
-            echo "## Pins"
-            echo
-            echo "- ImmortalWrt v25.12.2 (`$IMMORTALWRT_COMMIT`), kernel $IMMORTALWRT_KERNEL"
-            echo "- honk $HONK_TAG (`$HONK_COMMIT`), doona $DOONA_VERSION"
-            echo "- openwrt-packages `$PACKAGES_COMMIT`, Vantage $VANTAGE_TAG"
-            echo
-            echo "## Files"
-            echo
-            echo "x86_64: `immortalwrt-x86-64-generic-squashfs-combined-efi.img.gz` is the"
-            echo "recommended image; `...-ext4-combined-efi.img.gz` is the writable variant."
-            echo "Verify with the matching `sha256sums.x86-64`."
-            echo
-            echo "gl-mt3000: `immortalwrt-mediatek-filogic-glinet_gl-mt3000-squashfs-sysupgrade.bin`."
-          } > notes.md
+          printf '%s\n' "ImmortalWrt v25.12.2 with **honk $HONK_TAG** and a kernel built with ftrace." >> notes.md
+          printf '%s\n' "" >> notes.md
+          printf '%s\n' "## What is new in this build" >> notes.md
+          printf '%s\n' "" >> notes.md
+          printf '%s\n' "The stock ImmortalWrt kernel ships without ftrace, so honk cannot attach its" >> notes.md
+          printf '%s\n' "UDP receive trace (\`honk_udp_receive_candidate\` on \`__skb_recv_udp\` uses BPF" >> notes.md
+          printf '%s\n' "fentry/fexit). On such a kernel honk logs \`kernel UDP trace attach unavailable\`" >> notes.md
+          printf '%s\n' "and UDP proxying silently falls back to direct while TCP keeps working, which" >> notes.md
+          printf '%s\n' "is easy to miss." >> notes.md
+          printf '%s\n' "" >> notes.md
+          printf '%s\n' "This build turns on \`KERNEL_FTRACE\`, \`KERNEL_FUNCTION_TRACER\`," >> notes.md
+          printf '%s\n' "\`KERNEL_DYNAMIC_FTRACE\`, \`KERNEL_FUNCTION_GRAPH_TRACER\` and \`KERNEL_KALLSYMS\`," >> notes.md
+          printf '%s\n' "and \`verify-config.sh\` now fails the build if any of them is pruned by" >> notes.md
+          printf '%s\n' "\`make defconfig\`." >> notes.md
+          printf '%s\n' "" >> notes.md
+          printf '%s\n' "## First boot" >> notes.md
+          printf '%s\n' "" >> notes.md
+          printf '%s\n' "Three things a stock flash does not do for itself are handled by" >> notes.md
+          printf '%s\n' "\`package/custom/uci-defaults\` on first boot: root logs in with zsh, dropbear" >> notes.md
+          printf '%s\n' "listens on every address, and the firewall accepts SSH and the Web ports on" >> notes.md
+          printf '%s\n' "\`tailscale0\`. A \`S81tailscale-dns\` service then turns off Tailscale's DNS" >> notes.md
+          printf '%s\n' "takeover once \`tailscaled\` is up." >> notes.md
+          printf '%s\n' "" >> notes.md
+          printf '%s\n' "## Verify after flashing" >> notes.md
+          printf '%s\n' "" >> notes.md
+          printf '%s\n' "\`\`\`sh" >> notes.md
+          printf '%s\n' "cat /sys/kernel/debug/tracing/available_tracers" >> notes.md
+          printf '%s\n' "wc -l /sys/kernel/debug/tracing/available_filter_functions" >> notes.md
+          printf '%s\n' "logread | grep -i 'udp receive trace'" >> notes.md
+          printf '%s\n' "\`\`\`" >> notes.md
+          printf '%s\n' "" >> notes.md
+          printf '%s\n' "Expect \`function function_graph\` from the first, a large count from the" >> notes.md
+          printf '%s\n' "second, and no \`unavailable\` line from the third." >> notes.md
+          printf '%s\n' "" >> notes.md
+          printf '%s\n' "## Pins" >> notes.md
+          printf '%s\n' "" >> notes.md
+          printf '%s\n' "- ImmortalWrt v25.12.2 (\`$IMMORTALWRT_COMMIT\`), kernel $IMMORTALWRT_KERNEL" >> notes.md
+          printf '%s\n' "- honk $HONK_TAG (\`$HONK_COMMIT\`), doona $DOONA_VERSION" >> notes.md
+          printf '%s\n' "- openwrt-packages \`$PACKAGES_COMMIT\`, Vantage $VANTAGE_TAG" >> notes.md
+          printf '%s\n' "" >> notes.md
+          printf '%s\n' "## Files" >> notes.md
+          printf '%s\n' "" >> notes.md
+          printf '%s\n' "x86_64: \`immortalwrt-x86-64-generic-squashfs-combined-efi.img.gz\` is the" >> notes.md
+          printf '%s\n' "recommended image; \`...-ext4-combined-efi.img.gz\` is the writable variant." >> notes.md
+          printf '%s\n' "Verify with the matching \`sha256sums.x86_64\`." >> notes.md
+          printf '%s\n' "" >> notes.md
+          printf '%s\n' "gl-mt3000: \`immortalwrt-mediatek-filogic-glinet_gl-mt3000-squashfs-sysupgrade.bin\`." >> notes.md
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           cat notes.md
 

@@ -44,22 +44,35 @@ define Package/oh-my-zsh/conffiles
 /root/.zshrc
 endef
 
-# INSTALL_CONF is plain `install -m0600`: unlike INSTALL_DIR it does not create
-# the parent directory, so /etc/skel and /root have to exist first.
+# Neither destination is a shell variable on purpose.
+#
+# BuildTarget/ipkg is $(eval)-ed and calls this recipe through a single-$
+# $(call), so anything the shell should see has to survive three make
+# expansions. A plain $$d becomes $d inside the eval and is then expanded by
+# make as the variable d -- an empty string -- so the path silently loses its
+# destination and the files land in the package root instead. Spelling both
+# paths out avoids the question entirely.
 define Package/oh-my-zsh/install
+	$(INSTALL_DIR) $(1)/etc/skel $(1)/root
+	$(INSTALL_DIR) $(1)/etc/skel/.oh-my-zsh/lib $(1)/etc/skel/.oh-my-zsh/plugins \
+		$(1)/etc/skel/.oh-my-zsh/themes $(1)/etc/skel/.oh-my-zsh/tools \
+		$(1)/etc/skel/.oh-my-zsh/custom $(1)/etc/skel/.oh-my-zsh/cache \
+		$(1)/root/.oh-my-zsh/lib $(1)/root/.oh-my-zsh/plugins \
+		$(1)/root/.oh-my-zsh/themes $(1)/root/.oh-my-zsh/tools \
+		$(1)/root/.oh-my-zsh/custom $(1)/root/.oh-my-zsh/cache
 	# oh-my-zsh.sh sources tools/check_for_upgrade.sh at startup, so the entry
 	# script and tools/ are not optional. custom/ and cache/ must exist or the
 	# framework warns on every shell.
-	for d in /etc/skel/.oh-my-zsh /root/.oh-my-zsh; do \
-		$(INSTALL_DIR) "$(1)$$d/lib" "$(1)$$d/plugins" "$(1)$$d/themes" \
-			"$(1)$$d/tools" "$(1)$$d/custom" "$(1)$$d/cache"; \
-		$(CP) ./files/oh-my-zsh.sh "$(1)$$d/"; \
-		$(CP) ./files/lib/* "$(1)$$d/lib/"; \
-		$(CP) ./files/plugins/git "$(1)$$d/plugins/"; \
-		$(CP) ./files/themes/gallifrey.zsh-theme "$(1)$$d/themes/"; \
-		$(CP) ./files/tools/* "$(1)$$d/tools/"; \
-	done
-	$(INSTALL_DIR) $(1)/etc/skel $(1)/root
+	$(CP) ./files/oh-my-zsh.sh $(1)/etc/skel/.oh-my-zsh/
+	$(CP) ./files/lib/* $(1)/etc/skel/.oh-my-zsh/lib/
+	$(CP) ./files/plugins/git $(1)/etc/skel/.oh-my-zsh/plugins/
+	$(CP) ./files/themes/gallifrey.zsh-theme $(1)/etc/skel/.oh-my-zsh/themes/
+	$(CP) ./files/tools/* $(1)/etc/skel/.oh-my-zsh/tools/
+	$(CP) ./files/oh-my-zsh.sh $(1)/root/.oh-my-zsh/
+	$(CP) ./files/lib/* $(1)/root/.oh-my-zsh/lib/
+	$(CP) ./files/plugins/git $(1)/root/.oh-my-zsh/plugins/
+	$(CP) ./files/themes/gallifrey.zsh-theme $(1)/root/.oh-my-zsh/themes/
+	$(CP) ./files/tools/* $(1)/root/.oh-my-zsh/tools/
 	$(INSTALL_CONF) ./files/zshrc $(1)/etc/skel/.zshrc
 	$(INSTALL_CONF) ./files/zshrc $(1)/root/.zshrc
 endef
